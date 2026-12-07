@@ -1,0 +1,10 @@
+I created and tested both C# and Typescript programs to understand how .NET and Typescript runtimes execute code.
+I have also included my observations about difference between two runtimes.
+
+Paragraph :-
+What surpised me how differently C# and Typescript excecute programs.
+C# code is compiled into intermediate language, which is then run by .NET runtime.
+Typescript code first converted into Javascript and then run by node.js using V8 engine.
+I found it intresting that typescript information is removed during compilation time, meaning its types are not available at runtime.
+
+
