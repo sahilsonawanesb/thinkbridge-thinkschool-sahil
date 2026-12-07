@@ -31,6 +31,4 @@ Controller-Service-Repository architecture using ASP.NET Core 10 and EF Core.
 - `piece4/OrdersApi/` — Refactored API.
 - `piece4/OrdersApi.Tests/` — Automated tests.
 
-### CI Status
 
-[![Orders API CI](https://github.com/sahilsonawanesb/thinkbridge-thinkschool-sahil/actions/workflows/dotnet.yml/badge.svg)](https://github.com/sahilsonawanesb/thinkbridge-thinkschool-sahil/actions/workflows/dotnet.yml)
