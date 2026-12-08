@@ -3,6 +3,7 @@ using OrdersApi.DTOs;
 using OrdersApi.Models;
 using OrdersApi.Repositories;
 using OrdersApi.Services;
+using OrdersApi.Services.Promotions;
 using Xunit;
 
 namespace OrdersApi.Tests.UnitTests;
@@ -146,11 +147,71 @@ public class OrderServiceTests
         Assert.Equal(0m, result.Order.Shipping);
     }
 
+    [Fact]
+    public async Task CreateOrderAsync_UnsupportedPromotionType_ReturnsValidationError()
+    {
+        // Arrange
+        var customer = CreateCustomer();
+
+        var product = CreateProduct(
+            id: 1,
+            price: 100,
+            stock: 10,
+            weight: 1);
+
+        var promotion = new Promotion
+        {
+            Id = 1,
+            Code = "BOGO",
+            Type = "BOGO",
+            Value = 0,
+            MinimumAmount = 0,
+            ExpiryDate = DateTime.UtcNow.AddDays(30),
+            IsActive = true
+        };
+
+        var repository = new FakeOrderRepository(
+            customer,
+            new List<Product> { product },
+            promotion);
+
+        var service = CreateService(repository);
+
+        var request = CreateRequest(
+            new CreateOrderItemRequest
+            {
+                ProductId = 1,
+                Quantity = 1
+            });
+
+        request.PromoCode = "BOGO";
+
+        // Act
+        var result = await service.CreateOrderAsync(
+            request,
+            CancellationToken.None);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal(
+            "Unsupported promotion type.",
+            result.ErrorMessage);
+        Assert.Equal(
+            OrderFailureType.Validation,
+            result.FailureType);
+    }
+
     private static OrderService CreateService(
         IOrderRepository repository)
     {
         return new OrderService(
             repository,
+            new IPromotionStrategy[]
+            {
+                new PercentPromotionStrategy(),
+                new AmountPromotionStrategy(),
+                new FreeShippingPromotionStrategy()
+            },
             NullLogger<OrderService>.Instance);
     }
 

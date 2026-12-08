@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OrdersApi.Data;
 using OrdersApi.Repositories;
 using OrdersApi.Services;
+using OrdersApi.Services.Promotions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,12 @@ builder.Services.AddDbContext<OrdersDbContext>(options =>
 );
 
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+
+// Promotion strategies are stateless, so one instance of each is shared.
+// To add a promotion type, register its strategy here.
+builder.Services.AddSingleton<IPromotionStrategy, PercentPromotionStrategy>();
+builder.Services.AddSingleton<IPromotionStrategy, AmountPromotionStrategy>();
+builder.Services.AddSingleton<IPromotionStrategy, FreeShippingPromotionStrategy>();
 
 builder.Services.AddScoped<IOrderService, OrderService>();
 
