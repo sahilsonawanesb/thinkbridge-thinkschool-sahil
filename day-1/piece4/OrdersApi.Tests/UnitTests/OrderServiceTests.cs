@@ -333,4 +333,112 @@ public class OrderServiceTests
             return Task.CompletedTask;
         }
     }
+    [Fact]
+    public async Task CreateOrderAsync_NegativeQuantity_ReturnsValidationError()
+    {
+        // Arrange
+        var customer = CreateCustomer();
+
+        var product = CreateProduct(
+            id: 1,
+            price: 100,
+            stock: 10,
+            weight: 1);
+
+        var repository = new FakeOrderRepository(
+            customer,
+            new List<Product> { product });
+
+        var service = CreateService(repository);
+
+        var request = CreateRequest(
+            new CreateOrderItemRequest
+            {
+                ProductId = 1,
+                Quantity = -2
+            });
+
+        // Act
+        var result = await service.CreateOrderAsync(
+            request,
+            CancellationToken.None);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal(OrderFailureType.Validation, result.FailureType);
+        Assert.Contains("quantity", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(repository.SavedOrder);
+    }
+public async Task CreateOrderAsync_ZeroQuantity_ReturnsValidationError()
+{
+    // Arrange
+    var customer = CreateCustomer();
+
+    var product = CreateProduct(
+        id: 1,
+        price: 100,
+        stock: 10,
+        weight: 1);
+
+    var repository = new FakeOrderRepository(
+        customer,
+        new List<Product> { product });
+
+    var service = CreateService(repository);
+
+    var request = CreateRequest(
+        new CreateOrderItemRequest
+        {
+            ProductId = 1,
+            Quantity = 0
+        });
+
+    // Act
+    var result = await service.CreateOrderAsync(
+        request,
+        CancellationToken.None);
+
+    // Assert
+    Assert.False(result.Success);
+    Assert.Equal(OrderFailureType.Validation, result.FailureType);
+    Assert.Contains("quantity", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+    Assert.Null(repository.SavedOrder);
+}
+[Fact]
+public async Task CreateOrderAsync_QuantityGreaterThan100_ReturnsValidationError()
+{
+    // Arrange
+    var customer = CreateCustomer();
+
+    var product = CreateProduct(
+        id: 1,
+        price: 100,
+        stock: 200,
+        weight: 1);
+
+    var repository = new FakeOrderRepository(
+        customer,
+        new List<Product> { product });
+
+    var service = CreateService(repository);
+
+    var request = CreateRequest(
+        new CreateOrderItemRequest
+        {
+            ProductId = 1,
+            Quantity = 101
+        });
+
+    // Act
+    var result = await service.CreateOrderAsync(
+        request,
+        CancellationToken.None);
+
+    // Assert
+    Assert.False(result.Success);
+    Assert.Equal(OrderFailureType.Validation, result.FailureType);
+    Assert.Contains("quantity", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+    Assert.Null(repository.SavedOrder);
+}
+
 }
