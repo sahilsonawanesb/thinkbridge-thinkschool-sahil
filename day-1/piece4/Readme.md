@@ -1,5 +1,7 @@
 # Thinkbridge Thinkschool — Day 1
 
+[![Orders API CI](https://github.com/sahilsonawanesb/thinkbridge-thinkschool-sahil/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/sahilsonawanesb/thinkbridge-thinkschool-sahil/actions/workflows/main.yml)
+
 ## Task 4: Order API Refactoring
 
 A deliberately poor legacy Order API refactored into a maintainable
