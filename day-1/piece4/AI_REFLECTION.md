@@ -1,20 +1,7 @@
-# AI Reflection – Piece 4
+# AI Reflection – Day 1, Piece 4
 
-In this task, I used Claude Code and GitHub Copilot to understand how AI tools can support software development.
+**Round 1: Claude (Strategy refactor, `f3cd636`).** Claude replaced `switch (promotion.Type.ToUpperInvariant())` in `OrderService` with `IPromotionStrategy` and three stateless strategies, looked up with `ToDictionary(s => s.Type, StringComparer.OrdinalIgnoreCase)`. What it got right: it kept the old case-insensitive matching, kept the shared checks in the same order (expired → minimum amount → negative value → type), so every error message is unchanged, and left the `Math.Min` cap in `OrderService`, with a test showing `AmountPromotionStrategy` returns 500 on a 200 subtotal. I pushed back twice: I rejected its offer to default the strategies parameter, because that hides the dependency, and I made it add the missing `BOGO` test for "Unsupported promotion type.". Where I'd catch a bug: `ToDictionary` throws if two strategies share a `Type`, and because `OrderService` is scoped, every order request would fail, not just promotion orders.
 
-## Claude Code:
-I used Claude Code for refactoring the promotion logic in the Orders API. Before, the application used a switch statement to handle different promotion types, such as percentage discounts, fixed amount discounts, and free shipping. 
-Claude Code helped to refactor this logic using the Strategy Pattern.
-it created separate strategy classes and an interface for handling different promotion types. 
+**Round 2: Copilot (tests from comments, `800e42b`).** Copilot generated the negative, zero and >100 quantity tests. Subtly wrong: the zero-quantity test had no `[Fact]`, so it never ran. Only 12 tests ran, not the 13 I originally reported, and the build's `xUnit1013` warning was lost among NuGet warnings. It also asserted `Contains("quantity")`, which would accept a different rule's message, "The total quantity of a product cannot exceed 100.". I added `[Fact]` and exact-message assertions; now 13 tests run and pass.
 
-## Github Copilot
-I used GitHub Copilot to generate unit tests from comments describing the expected behaviour.
-Copilot generated tests for negative quantity, zero quantity, and quantity greater than 100. 
-This helped me understand how AI can speed up test creation.
-
-
-## Takeaway
-Did not blindly accept the generated code. 
-I reviewed each test, verified the test data, inspected the Git diff, and run the complete test suite. All 13 tests passed.
-
-This task help me to understand that AI tools are useful for reducing repetitive work and suggesting solutions, but they can also produce code that needs review. 
+**Round 3: 2 AM.** I'd reach for Claude. It reads the surrounding code and explains its change first, and its mistakes were loud: a compile error, or an exception on every request. Copilot's mistake was silent: a green suite with a test that never ran. At 2 AM I'd use Copilot only for small edits, then check `dotnet test --list-tests`.
