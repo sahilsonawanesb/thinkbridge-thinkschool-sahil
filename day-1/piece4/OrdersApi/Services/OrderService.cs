@@ -1,19 +1,25 @@
 using OrdersApi.DTOs;
 using OrdersApi.Models;
 using OrdersApi.Repositories;
+using OrdersApi.Services.Promotions;
 
 namespace OrdersApi.Services;
 
 public class OrderService : IOrderService
 {
     private readonly IOrderRepository _repository;
+    private readonly IReadOnlyDictionary<string, IPromotionStrategy> _promotionStrategies;
     private readonly ILogger<OrderService> _logger;
 
     public OrderService(
         IOrderRepository repository,
+        IEnumerable<IPromotionStrategy> promotionStrategies,
         ILogger<OrderService> logger)
     {
         _repository = repository;
+        _promotionStrategies = promotionStrategies.ToDictionary(
+            strategy => strategy.Type,
+            StringComparer.OrdinalIgnoreCase);
         _logger = logger;
     }
 
@@ -203,33 +209,27 @@ public class OrderService : IOrderService
                     OrderFailureType.Validation);
             }
 
-            switch (promotion.Type.ToUpperInvariant())
+            if (!_promotionStrategies.TryGetValue(
+                    promotion.Type,
+                    out var promotionStrategy))
             {
-                case "PERCENT":
-                    if (promotion.Value > 100)
-                    {
-                        return OrderServiceResult.Failed(
-                            "The promotion percentage is invalid.",
-                            OrderFailureType.Validation);
-                    }
-
-                    promotionDiscount =
-                        subtotal * promotion.Value / 100;
-                    break;
-
-                case "AMOUNT":
-                    promotionDiscount = promotion.Value;
-                    break;
-
-                case "FREESHIPPING":
-                    freeShipping = true;
-                    break;
-
-                default:
-                    return OrderServiceResult.Failed(
-                        "Unsupported promotion type.",
-                        OrderFailureType.Validation);
+                return OrderServiceResult.Failed(
+                    "Unsupported promotion type.",
+                    OrderFailureType.Validation);
             }
+
+            var promotionResult =
+                promotionStrategy.Apply(promotion, subtotal);
+
+            if (promotionResult.Error is not null)
+            {
+                return OrderServiceResult.Failed(
+                    promotionResult.Error,
+                    OrderFailureType.Validation);
+            }
+
+            promotionDiscount = promotionResult.Discount;
+            freeShipping = promotionResult.FreeShipping;
         }
 
         // Never allow discounts to exceed the subtotal.
