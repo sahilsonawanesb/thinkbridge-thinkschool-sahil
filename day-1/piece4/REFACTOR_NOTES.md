@@ -94,6 +94,77 @@ Use `WebApplicationFactory` to test the `POST /api/orders` endpoint through the 
 
 Verify that a valid order request returns the expected HTTP response and persists the order successfully.
 
+## Mentor Feedback Addressed
+
+**Feedback:** the refactor changed the required `POST /api/orders` route to `POST /api/Order`.
+CI stayed green because the integration test also called the new route, so it missed the
+break for existing clients.
+
+| # | Smell / defect | Consequence | Fix |
+|---|---|---|---|
+| 19 | Route tied to the class name: `[Route("api/[controller]")]` turns `OrderController` into `/api/Order` | The public URL changed during a refactor. Every existing client calling `POST /api/orders` would get `404 Not Found` | Restored the explicit contract `[Route("api/orders")]` |
+| 20 | Integration test called the new route and checked shipping only in the response | The test passed while the contract was broken. A response check can't prove what was saved (the original response has no `shipping` field, so it defaults to 0) | The test now calls `POST /api/orders` and reads the saved order from the database: `Shipping` must be `0` with the `FREESHIP` promotion |
+
+### Changes
+
+- `OrdersApi/Controllers/OrderController.cs`: `[Route("api/[controller]")]` → `[Route("api/orders")]`
+- `OrdersApi.Tests/IntegrationTests/OrderControllerIntegrationTests.cs`: the test is renamed
+  `PostOrder_FreeShippingPromo_SavesOrderWithZeroShipping`. It posts to `/api/orders`, asserts
+  `201 Created`, then loads the order through the API's own `OrdersDbContext` and asserts
+  `Subtotal == 2050` and `Shipping == 0`, before checking the typed response.
+- `legacy-source/OrderController.adapted.cs`: the original controller with only its `using` lines
+  changed (and its duplicate entity/DTO classes removed), so the same test can run against the
+  original behaviour. It sits outside the project and is not compiled.
+
+### Same test: original vs refactor
+
+The request: customer 1 (CA), 2 × Laptop + 1 × Keyboard (weight 11), promo `FREESHIP`, card.
+
+| Run | Controller | Result |
+|---|---|---|
+| 1 | **Original** (`legacy-source/OrderController.adapted.cs` copied in) | ❌ **Fails.** Saved shipping is `8.99`: the `FreeShipping` branch sets `Shipping = 0`, then `if (Shipping == 0 && weightTotal > 0)` overwrites it |
+| 2 | **Previous refactor** (`api/[controller]`) | ❌ **Fails.** `404 Not Found`: `/api/orders` no longer existed |
+| 3 | **Fixed refactor** (`api/orders`) | ✅ **Passes.** All 13 tests green |
+
+Run 1, original:
+
+```
+PostOrder_FreeShippingPromo_SavesOrderWithZeroShipping [FAIL]
+  Assert.Equal() Failure: Values differ
+  Expected: 0
+  Actual:   8.99
+  at OrderControllerIntegrationTests.cs:line 50
+Test summary: total: 1, failed: 1, succeeded: 0
+```
+
+Run 2, previous refactor:
+
+```
+PostOrder_FreeShippingPromo_SavesOrderWithZeroShipping [FAIL]
+  Assert.Equal() Failure: Values differ
+  Expected: Created
+  Actual:   NotFound
+  at OrderControllerIntegrationTests.cs:line 41
+Test summary: total: 1, failed: 1, succeeded: 0
+```
+
+Run 3, fixed refactor:
+
+```
+Test summary: total: 13, failed: 0, succeeded: 13, skipped: 0
+```
+
+How to reproduce Run 1 (from `day-1/piece4`):
+
+```powershell
+Copy-Item legacy-source\OrderController.adapted.cs OrdersApi\Controllers\OrderController.cs -Force
+dotnet test OrdersApi.Tests --filter "FullyQualifiedName~IntegrationTests"
+git restore OrdersApi\Controllers\OrderController.cs
+```
+
+**Lesson:** a refactor must not change the public contract. The integration test must call the
+exact route clients use, and assert on what was persisted, not only on the response.
+
 ## Expected Outcome
 
 The refactored application should have clear separation of concerns, maintainable business logic, asynchronous database operations, consistent error handling, cancellation support, and automated test coverage.
